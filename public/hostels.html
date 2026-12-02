@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Find Hostels — CampusStay</title>
+    <link rel="stylesheet" href="/css/style.css" />
+  </head>
+  <body>
+    <main class="wrap">
+      <h1>Find hostels</h1>
+      <form id="f" class="panel row">
+        <label
+          >Search<input
+            name="q"
+            placeholder="Name, university or location" /></label
+        ><label>University<input name="university" /></label
+        ><label>Location<input name="location" /></label>
+        <label
+          >Price basis<select name="duration">
+            <option value="year">Academic year</option>
+            <option value="semester">Semester</option>
+          </select></label
+        ><label>Min GH₵<input type="number" name="minPrice" min="0" /></label
+        ><label>Max GH₵<input type="number" name="maxPrice" min="0" /></label>
+        <label
+          >Room occupancy<select name="occupancy">
+            <option value="">Any</option>
+            <option value="1">1 in a room</option>
+            <option value="2">2 in a room</option>
+            <option value="3">3 in a room</option>
+            <option value="4">4 in a room</option>
+          </select></label
+        >
+        <label
+          >Sort<select name="sort">
+            <option value="newest">Newest</option>
+            <option value="price_asc">Price: low to high</option>
+            <option value="price_desc">Price: high to low</option>
+          </select></label
+        >
+        <label class="chk"
+          ><input
+            type="checkbox"
+            name="available"
+            value="1"
+            style="width: auto"
+          />
+          Available only</label
+        ><button class="btn">Search</button>
+      </form>
+      <div class="row" style="margin-bottom: 12px">
+        <span id="count" style="flex: 1"></span
+        ><button id="cmpBtn" class="btn ghost sm">
+          Compare selected (2–3)
+        </button>
+      </div>
+      <div id="res" class="grid"></div>
+      <dialog id="dlg">
+        <div id="cmp"></div>
+        <button class="btn" onclick="$('#dlg').close()">Close</button>
+      </dialog>
+    </main>
+    <script src="/js/app.js"></script>
+    <script>
+      let list = [];
+      layout();
+      for (const [k, v] of qs)
+        if ($(`[name=${k}]`)) {
+          const el = $(`[name=${k}]`);
+          el.type === "checkbox" ? (el.checked = true) : (el.value = v);
+        }
+      async function load() {
+        $("#res").innerHTML = '<div class="empty">Searching…</div>';
+        const p = new URLSearchParams(
+          [...new FormData($("#f"))].filter((x) => x[1]),
+        );
+        try {
+          list = (await api("/hostels?" + p)).hostels;
+          $("#count").textContent = list.length + " hostel(s) found";
+          $("#res").innerHTML = list.length
+            ? list.map((h) => hostelCard(h, true)).join("")
+            : '<div class="empty">No hostels match your search.</div>';
+        } catch (e) {
+          fail(e);
+          $("#res").innerHTML =
+            '<div class="empty">Could not load hostels.</div>';
+        }
+      }
+      $("#f").onsubmit = (e) => {
+        e.preventDefault();
+        load();
+      };
+      $("#cmpBtn").onclick = () => {
+        const ids = [...document.querySelectorAll(".cmp:checked")].map(
+          (c) => +c.value,
+        );
+        if (ids.length < 2 || ids.length > 3)
+          return toast("Select 2 or 3 hostels to compare.", true);
+        const hs = list.filter((h) => ids.includes(h.id));
+        const row = (l, f) =>
+          `<tr><th>${l}</th>${hs.map((h) => `<td>${f(h)}</td>`).join("")}</tr>`;
+        $("#cmp").innerHTML =
+          `<h2>Compare</h2><div class="scroll"><table>${row("Hostel", (h) => esc(h.name))}${row("University", (h) => esc(h.university))}${row("Location", (h) => esc(h.location))}${row("From / semester", (h) => (h.room_count ? ghs(h.min_semester) : "-"))}${row("From / year", (h) => (h.room_count ? ghs(h.min_year) : "-"))}${row("Occupancy options", (h) => esc(h.occupancies || "-"))}${row("Rooms available", (h) => h.available_rooms)}${row("Facilities", (h) => tags(h.facilities) || "-")}</table></div>`;
+        $("#dlg").showModal();
+      };
+      load();
+    </script>
+  </body>
+</html>

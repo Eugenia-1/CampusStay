@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Manager dashboard — CampusStay</title>
+    <link rel="stylesheet" href="/css/style.css" />
+  </head>
+  <body>
+    <main class="wrap">
+      <h1>Manager dashboard</h1>
+      <div id="st" class="stats"></div>
+      <div class="panel">
+        <div class="row">
+          <h2 style="flex: 1; margin: 0">My hostels</h2>
+          <button class="btn alt" onclick="editHostel()">+ Add hostel</button>
+        </div>
+        <div id="hs"></div>
+      </div>
+      <div class="panel">
+        <h2>Bookings</h2>
+        <div id="bk" class="scroll"></div>
+      </div>
+      <div class="panel">
+        <h2>My profile</h2>
+        <form id="pf" class="stack">
+          <label>Full name<input name="fullName" required /></label
+          ><label>Phone<input name="phone" /></label
+          ><button class="btn">Save profile</button>
+        </form>
+      </div>
+      <dialog id="dlg">
+        <form id="df" class="stack" method="dialog"></form>
+      </dialog>
+    </main>
+    <script src="/js/app.js"></script>
+    <script>
+      let H = [],
+        me;
+      const F = (n, l, v, t = "text", x = "") =>
+        t === "area"
+          ? `<label>${l}<textarea name="${n}">${esc(v)}</textarea></label>`
+          : `<label>${l}<input name="${n}" type="${t}" value="${esc(v)}" ${x}></label>`;
+      function dialog(title, fields, onSave) {
+        $("#df").innerHTML =
+          `<h2>${title}</h2>${fields}<div class="row"><button class="btn">Save</button><button type="button" class="btn ghost" onclick="$('#dlg').close()">Cancel</button></div>`;
+        $("#df").onsubmit = async (e) => {
+          e.preventDefault();
+          try {
+            await onSave(Object.fromEntries(new FormData(e.target)));
+            $("#dlg").close();
+            load();
+          } catch (x) {
+            fail(x);
+          }
+        };
+        $("#dlg").showModal();
+      }
+      function editHostel(id) {
+        const h = H.find((x) => x.id === id) || {};
+        dialog(
+          id ? "Edit hostel" : "Add hostel",
+          F("name", "Hostel name", h.name || "") +
+            F("university", "University", h.university || "") +
+            F("location", "Location (area)", h.location || "") +
+            F("address", "Full address", h.address || "") +
+            F("description", "Description", h.description || "", "area") +
+            F("contactPhone", "Contact phone", h.contact_phone || "") +
+            F("contactEmail", "Contact email", h.contact_email || "", "email") +
+            F(
+              "facilities",
+              "Facilities (comma separated)",
+              h.facilities || "",
+              "text",
+              'placeholder="Wi-Fi, Water, Security"',
+            ),
+          (d) =>
+            api(id ? "/hostels/" + id : "/hostels", {
+              method: id ? "PUT" : "POST",
+              body: d,
+            }),
+        );
+      }
+      function editRoom(hid, rid) {
+        const r =
+          H.find((x) => x.id === hid).rooms.find((x) => x.id === rid) || {};
+        dialog(
+          rid ? "Edit room" : "Add room",
+          F("name", "Room name / number", r.name || "") +
+            `<label>Occupancy<select name="occupancy">${[1, 2, 3, 4].map((n) => `<option value="${n}" ${r.occupancy === n ? "selected" : ""}>${n} student${n > 1 ? "s" : ""} in a room</option>`).join("")}</select></label>` +
+            F(
+              "totalRooms",
+              "Number of rooms of this type",
+              r.total_rooms ?? 1,
+              "number",
+              'min="0"',
+            ) +
+            F(
+              "priceYear",
+              "Full academic-year price (GH₵)",
+              r.price_year || "",
+              "number",
+              'min="1" step="0.01"',
+            ) +
+            F(
+              "priceSemester",
+              "One-semester price (GH₵)",
+              r.price_semester || "",
+              "number",
+              'min="1" step="0.01"',
+            ) +
+            F("description", "Description", r.description || "", "area") +
+            F("facilities", "Facilities (comma separated)", r.facilities || ""),
+          (d) =>
+            api(rid ? "/rooms/" + rid : "/hostels/" + hid + "/rooms", {
+              method: rid ? "PUT" : "POST",
+              body: d,
+            }),
+        );
+      }
+      async function del(url, msg) {
+        if (!confirm(msg)) return;
+        try {
+          await api(url, { method: "DELETE" });
+          toast("Deleted.");
+          load();
+        } catch (e) {
+          fail(e);
+        }
+      }
+      async function photos(id, input) {
+        const fd = new FormData();
+        [...input.files].forEach((f) => fd.append("photos", f));
+        try {
+          await api("/hostels/" + id + "/photos", { method: "POST", body: fd });
+          toast("Photos uploaded.");
+          load();
+        } catch (e) {
+          fail(e);
+        }
+      }
+      async function cx(id) {
+        if (!confirm("Cancel this student booking?")) return;
+        try {
+          await api("/bookings/" + id + "/cancel", { method: "POST" });
+          load();
+        } catch (e) {
+          fail(e);
+        }
+      }
+      async function load() {
+        const [s, m, b] = await Promise.all([
+          api("/dashboard/manager"),
+          api("/hostels/mine"),
+          api("/bookings/manager"),
+        ]);
+        H = m.hostels;
+        $("#st").innerHTML = [
+          ["Hostels", s.totalHostels],
+          ["Total rooms", s.totalRooms],
+          ["Available rooms", s.availableRooms],
+          ["Bookings", s.totalBookings],
+        ]
+          .map(([l, v]) => `<div class="card"><b>${v}</b>${l}</div>`)
+          .join("");
+        $("#hs").innerHTML = H.length
+          ? H.map(
+              (
+                h,
+              ) => `<div class="card" style="margin-top:12px"><div class="row"><b style="flex:1">${esc(h.name)} <small>${esc(h.university)} · ${esc(h.location)}</small></b><button class="btn sm" onclick="editHostel(${h.id})">Edit</button><button class="btn danger sm" onclick="del('/hostels/${h.id}','Delete this hostel?')">Delete</button></div>
+<div class="gallery" style="margin:8px 0">${h.photos.map((p) => `<div><img src="/uploads/${esc(p.filename)}" alt=""><button class="btn danger sm" onclick="del('/hostels/${h.id}/photos/${p.id}','Remove photo?')">Remove</button></div>`).join("")}</div>
+<label>Upload photos (JPG/PNG/WebP, 3 MB each)<input type="file" accept="image/jpeg,image/png,image/webp" multiple onchange="photos(${h.id},this)"></label>
+<div class="row" style="margin-top:8px"><b style="flex:1">Rooms</b><button class="btn alt sm" onclick="editRoom(${h.id})">+ Add room</button></div>
+${h.rooms.length ? `<div class="scroll"><table><tr><th>Room</th><th>Occupancy</th><th>Available</th><th>Year</th><th>Semester</th><th></th></tr>${h.rooms.map((r) => `<tr><td>${esc(r.name)}</td><td>${r.occupancy}</td><td>${r.available_rooms}/${r.total_rooms}</td><td>${ghs(r.price_year)}</td><td>${ghs(r.price_semester)}</td><td><button class="btn sm" onclick="editRoom(${h.id},${r.id})">Edit</button> <button class="btn danger sm" onclick="del('/rooms/${r.id}','Delete this room?')">Delete</button></td></tr>`).join("")}</table></div>` : '<div class="empty">No rooms yet.</div>'}</div>`,
+            ).join("")
+          : '<div class="empty">You have not listed a hostel yet.</div>';
+        $("#bk").innerHTML = b.bookings.length
+          ? `<table><tr><th>Ref</th><th>Student</th><th>Hostel / room</th><th>Year</th><th>Price</th><th>Status</th><th></th></tr>${b.bookings.map((x) => `<tr><td>${esc(x.reference)}</td><td>${esc(x.student_name)}<br><small>${esc(x.student_email)}</small></td><td>${esc(x.hostel_name)} / ${esc(x.room_name)}</td><td>${esc(x.academic_year)} (${x.duration})</td><td>${ghs(x.total_price)}</td><td>${badge(x.booking_status)} ${badge(x.payment_status)}</td><td>${["pending", "confirmed"].includes(x.booking_status) ? `<button class="btn danger sm" onclick="cx(${x.id})">Cancel</button>` : ""}</td></tr>`).join("")}</table>`
+          : '<div class="empty">No bookings yet.</div>';
+      }
+      $("#pf").onsubmit = async (e) => {
+        e.preventDefault();
+        try {
+          await api("/auth/profile", {
+            method: "PUT",
+            body: Object.fromEntries(new FormData(e.target)),
+          });
+          toast("Profile saved.");
+        } catch (x) {
+          fail(x);
+        }
+      };
+      (async () => {
+        me = await layout("manager");
+        if (me) {
+          $("#pf").fullName.value = me.fullName;
+          $("#pf").phone.value = me.phone || "";
+          load().catch(fail);
+        }
+      })();
+    </script>
+  </body>
+</html>

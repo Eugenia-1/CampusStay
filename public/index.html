@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>CampusStay — Student Hostels in Ghana</title>
+    <link rel="stylesheet" href="/css/style.css" />
+  </head>
+  <body>
+    <section class="hero">
+      <div class="wrap">
+        <h1>Find Your Perfect Student Accommodation.</h1>
+        <p>
+          Discover hostels around your university, compare prices and available
+          rooms, and book your accommodation conveniently.
+        </p>
+        <form id="s" class="row card" style="color: #000; margin-top: 20px">
+          <label
+            >University<input
+              name="university"
+              placeholder="e.g. USTED, KNUST, UG," /></label
+          ><label
+            >Hostel name<input name="name" placeholder="Hostel name" /></label
+          ><label
+            >Location<input
+              name="location"
+              placeholder="e.g. Tanoso" /></label
+          ><button class="btn alt">Search</button>
+        </form>
+      </div>
+    </section>
+    <main class="wrap">
+      <h2>Featured hostels</h2>
+      <div id="feat" class="grid"><div class="empty">Loading…</div></div>
+      <h2>How CampusStay works</h2>
+      <div class="grid steps">
+        <div class="card">
+          <b>Search</b><br />Find hostels by university, name or location.
+        </div>
+        <div class="card">
+          <b>Compare</b><br />Compare prices, room types and facilities.
+        </div>
+        <div class="card">
+          <b>Book &amp; pay</b><br />Reserve a room and pay securely with
+          Paystack.
+        </div>
+      </div>
+      <h2>Benefits for students</h2>
+      <div class="grid">
+        <div class="card">See real availability before you travel.</div>
+        <div class="card">Clear semester and academic-year prices.</div>
+        <div class="card">Track every booking from your phone.</div>
+      </div>
+      <div class="panel">
+        <h2>Own or manage a hostel?</h2>
+        <p>
+          Advertise rooms, set your own semester and academic-year prices and
+          manage student bookings in one dashboard.
+        </p>
+        <a class="btn alt" href="/register.html?role=manager"
+          >Register as a hostel manager</a
+        >
+      </div>
+    </main>
+    <script src="/js/app.js"></script>
+    <script>
+      (async () => {
+        await layout();
+        $("#s").onsubmit = (e) => {
+          e.preventDefault();
+          location.href =
+            "/hostels.html?" +
+            new URLSearchParams(
+              [...new FormData(e.target)].filter((x) => x[1]),
+            );
+        };
+        try {
+          const { hostels } = await api("/hostels?sort=newest&limit=6");
+          $("#feat").innerHTML = hostels.length
+            ? hostels.map((h) => hostelCard(h)).join("")
+            : '<div class="empty">No hostels have been listed yet.</div>';
+        } catch (e) {
+          fail(e);
+        }
+      })();
+    </script>
+  </body>
+</html>

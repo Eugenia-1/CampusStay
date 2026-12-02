@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Your booking — CampusStay</title>
+    <link rel="stylesheet" href="/css/style.css" />
+  </head>
+  <body>
+    <main class="wrap">
+      <div id="m" class="panel"><div class="empty">Loading…</div></div>
+    </main>
+    <script src="/js/app.js"></script>
+    <script>
+      let cfg = {};
+      async function show(b) {
+        const open = b.booking_status === "pending";
+        $("#m").innerHTML =
+          `<h1>Booking ${esc(b.reference)}</h1>${cfg.paystackTestMode ? '<div class="banner">TEST MODE: payments use Paystack test credentials. No real money is charged.</div>' : ""}
+<table><tr><th>Hostel</th><td>${esc(b.hostel_name)} (${esc(b.university)})</td></tr><tr><th>Room</th><td>${esc(b.room_name)} · ${b.occupancy} in a room</td></tr><tr><th>Academic year</th><td>${esc(b.academic_year)}</td></tr>
+<tr><th>Duration</th><td>${b.duration === "year" ? "Full academic year" : "One semester"}</td></tr><tr><th>Total price</th><td class="price">${ghs(b.total_price)}</td></tr><tr><th>Booking status</th><td>${badge(b.booking_status)}</td></tr><tr><th>Payment status</th><td>${badge(b.payment_status)}</td></tr>
+${open ? `<tr><th>Room held until</th><td>${esc(b.expires_at)} UTC</td></tr>` : ""}</table>
+<div class="row" style="margin-top:16px">${open ? '<button class="btn alt" id="pay">Pay with Paystack</button>' : ""}${["pending", "confirmed"].includes(b.booking_status) ? '<button class="btn ghost" id="cx">Cancel booking</button>' : ""}<a class="btn ghost" href="/student-dashboard.html">My dashboard</a></div>
+${b.payment_status === "refund_pending" ? "<p>Your payment is marked for refund. The hostel manager will arrange it with you.</p>" : ""}`;
+        const p = $("#pay");
+        if (p)
+          p.onclick = async () => {
+            p.disabled = true;
+            try {
+              location.href = (
+                await api("/payments/initialize", {
+                  method: "POST",
+                  body: { bookingId: b.id },
+                })
+              ).authorizationUrl;
+            } catch (e) {
+              fail(e);
+              p.disabled = false;
+            }
+          };
+        const c = $("#cx");
+        if (c)
+          c.onclick = async () => {
+            if (!confirm("Cancel this booking?")) return;
+            try {
+              show(
+                (await api("/bookings/" + b.id + "/cancel", { method: "POST" }))
+                  .booking,
+              );
+              toast("Booking cancelled.");
+            } catch (e) {
+              fail(e);
+            }
+          };
+      }
+      (async () => {
+        await layout("student");
+        try {
+          cfg = await api("/config");
+          const ref = qs.get("reference") || qs.get("trxref");
+          if (ref) {
+            try {
+              const r = await api(
+                "/payments/verify?reference=" + encodeURIComponent(ref),
+              );
+              toast(
+                r.mismatch
+                  ? "Payment amount mismatch. Contact support."
+                  : r.status === "success"
+                    ? "Payment successful. Booking confirmed!"
+                    : "Payment status: " + r.status,
+                r.status !== "success",
+              );
+            } catch (e) {
+              fail(e);
+            }
+          }
+          show(
+            (await api("/bookings/" + encodeURIComponent(qs.get("id"))))
+              .booking,
+          );
+        } catch (e) {
+          $("#m").innerHTML = `<div class="empty">${esc(e.message)}</div>`;
+        }
+      })();
+    </script>
+  </body>
+</html>

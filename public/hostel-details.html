@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Hostel — CampusStay</title>
+    <link rel="stylesheet" href="/css/style.css" />
+  </head>
+  <body>
+    <main class="wrap" id="m"><div class="empty">Loading…</div></main>
+    <script src="/js/app.js"></script>
+    <script>
+      let me;
+      (async () => {
+        me = await layout();
+        try {
+          const { hostel: h } = await api(
+            "/hostels/" + encodeURIComponent(qs.get("id")),
+          );
+          document.title = h.name + " — CampusStay";
+          const yrs = years();
+          $("#m").innerHTML =
+            `<h1>${esc(h.name)}</h1><p>${esc(h.university)} · ${esc(h.location)} · ${esc(h.address)}</p>
+${h.photos.length ? `<div class="gallery">${h.photos.map((p) => `<img src="/uploads/${esc(p.filename)}" alt="${esc(h.name)} photo">`).join("")}</div>` : ""}
+<div class="panel"><h2>About</h2><p>${esc(h.description) || "No description provided."}</p><div>${tags(h.facilities)}</div><p>Contact: ${esc(h.contact_phone)} ${h.contact_email ? "· " + esc(h.contact_email) : ""}<br>Manager: ${esc(h.manager_name)}</p></div>
+<h2>Rooms</h2>${
+              h.rooms.length
+                ? h.rooms
+                    .map(
+                      (
+                        r,
+                      ) => `<div class="card" style="margin-bottom:12px"><b>${esc(r.name)}</b> <span class="tag">${r.occupancy} in a room</span> ${r.available_rooms > 0 ? `<span class="tag ok">${r.available_rooms} of ${r.total_rooms} available</span>` : '<span class="tag bad">Fully booked</span>'}
+<p>${esc(r.description)}</p><div>${tags(r.facilities)}</div><p>Academic year: <span class="price">${ghs(r.price_year)}</span> · One semester: <span class="price">${ghs(r.price_semester)}</span></p>
+<div class="row"><label>Duration<select id="d${r.id}"><option value="semester">One semester — ${ghs(r.price_semester)}</option><option value="year">Full academic year — ${ghs(r.price_year)}</option></select></label>
+<label>Academic year<select id="y${r.id}">${yrs.map((y) => `<option>${y}</option>`).join("")}</select></label>
+<button class="btn alt" ${r.available_rooms > 0 ? "" : "disabled"} onclick="book(${r.id},this)">Book this room</button></div></div>`,
+                    )
+                    .join("")
+                : '<div class="empty">No rooms listed yet.</div>'
+            }`;
+        } catch (e) {
+          $("#m").innerHTML = `<div class="empty">${esc(e.message)}</div>`;
+        }
+      })();
+      async function book(id, btn) {
+        if (!me)
+          return (location.href =
+            "/login.html?next=" +
+            encodeURIComponent(location.pathname + location.search));
+        if (me.role !== "student")
+          return toast("Log in with a student account to book.", true);
+        btn.disabled = true;
+        try {
+          const { booking } = await api("/bookings", {
+            method: "POST",
+            body: {
+              roomId: id,
+              duration: $("#d" + id).value,
+              academicYear: $("#y" + id).value,
+            },
+          });
+          location.href = "/booking.html?id=" + booking.id;
+        } catch (e) {
+          fail(e);
+          btn.disabled = false;
+        }
+      }
+    </script>
+  </body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "name": "campusstay",
+  "version": "1.0.0",
+  "description": "University hostel discovery and booking platform for Ghana",
+  "main": "server.js",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "init-db": "node database/initialize.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.0",
+    "express-session": "^1.18.0",
+    "multer": "^1.4.5-lts.1",
+    "nodemailer": "^10.6.2"
+  }
+}

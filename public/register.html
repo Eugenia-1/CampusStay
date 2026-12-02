@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Register — CampusStay</title>
+    <link rel="stylesheet" href="/css/style.css" />
+  </head>
+  <body>
+    <main class="wrap">
+      <div class="card auth">
+        <form id="f" class="stack">
+          <h1>Create account</h1>
+          <label
+            >I am a<select name="role">
+              <option value="student">Student</option>
+              <option value="manager">Hostel manager</option>
+            </select></label
+          >
+          <label>Full name<input name="fullName" required /></label
+          ><label>Email<input type="email" name="email" required /></label
+          ><label>Phone<input name="phone" placeholder="0240000000" /></label>
+          <label
+            >Password (8+ chars, letter and number)<input
+              type="password"
+              name="password"
+              required
+              minlength="8"
+              autocomplete="new-password" /></label
+          ><button class="btn">Register</button>
+        </form>
+        <form id="v" class="stack" hidden>
+          <h1>Verify your email</h1>
+          <p>We sent a 6-digit code to <b id="em"></b>.</p>
+          <label
+            >Code<input
+              name="code"
+              inputmode="numeric"
+              maxlength="6"
+              autocomplete="one-time-code"
+              required /></label
+          ><button class="btn">Verify</button
+          ><button type="button" id="rs" class="btn ghost">Resend code</button>
+        </form>
+        <p>Have an account? <a href="/login.html">Log in</a></p>
+      </div>
+    </main>
+    <script src="/js/app.js"></script>
+    <script>
+      layout();
+      let mail = "";
+      if (qs.get("role") === "manager") $("[name=role]").value = "manager";
+      $("#f").onsubmit = async (e) => {
+        e.preventDefault();
+        const b = e.submitter;
+        b.disabled = true;
+        try {
+          const d = await api("/auth/register", {
+            method: "POST",
+            body: Object.fromEntries(new FormData(e.target)),
+          });
+          mail = d.email;
+          $("#em").textContent = mail;
+          $("#f").hidden = true;
+          $("#v").hidden = false;
+          toast(d.message);
+        } catch (x) {
+          fail(x);
+        }
+        b.disabled = false;
+      };
+      $("#v").onsubmit = async (e) => {
+        e.preventDefault();
+        try {
+          const d = await api("/auth/verify-email", {
+            method: "POST",
+            body: { email: mail, code: new FormData(e.target).get("code") },
+          });
+          toast(d.message);
+          setTimeout(() => (location.href = "/login.html"), 1200);
+        } catch (x) {
+          fail(x);
+        }
+      };
+      $("#rs").onclick = async () => {
+        try {
+          toast(
+            (
+              await api("/auth/resend-code", {
+                method: "POST",
+                body: { email: mail },
+              })
+            ).message,
+          );
+        } catch (x) {
+          fail(x);
+        }
+      };
+    </script>
+  </body>
+</html>
